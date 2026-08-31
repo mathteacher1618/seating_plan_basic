@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>班級座位編排系統 (圖片樣式名片版)</title>
+    <!-- 引入 Excel、圖片轉換與 PDF 導出套件 -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft JhengHei", sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: #f0f3f8;
+            padding: 20px;
+            color: #333;
+        }
+
+        .main-layout {
+            display: flex;
+            gap: 20px;
+            max-width: 1550px;
+            margin: 0 auto;
+            align-items: flex-start;
+        }
+
+        /* ================= 左側邊欄樣式 ================= */
+        .sidebar {
+            width: 380px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .panel-card {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+            border: 1px solid #e2e8f0;
+        }
+
+        .panel-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .panel-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+
+        .panel-row:last-child {
+            margin-bottom: 0;
+        }
+
+        input[type="number"] {
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 5px 8px;
+            font-size: 13px;
+            text-align: center;
+            outline: none;
+        }
+
+        .num-input { width: 50px; }
+
+        .btn-sub {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #475569;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-sub:hover:not(:disabled) {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+
+        .btn-sub:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: #4f46e5;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-primary:hover { background: #4338ca; }
+
+        .btn-auto-assign {
+            background: #8b5cf6;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 10px 14px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 2px 6px rgba(139, 92, 246, 0.3);
+            transition: all 0.2s;
+        }
+
+        .btn-auto-assign:hover { background: #7c3aed; }
+
+        .btn-export-pdf {
+            background: #10b981;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex: 1;
+            justify-content: center;
+        }
+
+        .btn-export-pdf:hover { background: #059669; }
+
+        .btn-export-img {
+            background: #0284c7;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex: 1;
+            justify-content: center;
+        }
+
+        .btn-export-img:hover { background: #0369a1; }
+
+        .btn-link {
+            background: none;
+            border: none;
+            color: #2563eb;
+            cursor: pointer;
+            font-size: 13px;
+            text-decoration: underline;
+        }
+
+        .btn-danger-link {
+            background: none;
+            border: none;
+            color: #ef4444;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .toggle-btn {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            color: #475569;
+        }
+
+        .toggle-btn.active {
+            background: #ef4444;
+            color: white;
+            border-color: #dc2626;
+        }
+
+        .pool-container {
+            min-height: 120px;
+            max-height: 380px;
+            overflow-y: auto;
+            border: 2px dashed #cbd5e1;
+            border-radius: 8px;
+            padding: 10px;
+            background: #fafafa;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-content: flex-start;
+            transition: border-color 0.2s, background-color 0.2s;
+        }
+
+        .pool-container.drag-over {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+
+        .pool-empty {
+            width: 100%;
+            height: 90px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #94a3b8;
+            font-size: 13px;
+            pointer-events: none;
+        }
+
+        .pool-badge {
+            background: #e0e7ff;
+            color: #3730a3;
+            border-radius: 12px;
+            padding: 2px 8px;
+            font-size: 12px;
+        }
+
+        /* ================= 右側座位圖樣式 ================= */
+        .main-display {
+            flex-grow: 1;
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+            border: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            position: relative;
+        }
+
+        .classroom-header {
+            background: #8b5cf6;
+            color: white;
+            padding: 14px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 20px;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(139, 92, 246, 0.2);
+        }
+
+        .grid-wrapper {
+            position: relative;
+            padding: 10px;
+        }
+
+        #group-boxes-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .seating-grid {
+            display: grid;
+            gap: 10px;
+            justify-content: center;
+            position: relative;
+            z-index: 2;
+        }
+
+        .seat-slot {
+            aspect-ratio: 1.55 / 1;
+            min-width: 145px;
+            border: 2px dashed #cbd5e1;
+            border-radius: 12px;
+            background-color: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.2s;
+            padding: 2px;
+        }
+
+        .seat-slot.drag-over {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+
+        .seat-slot.disabled {
+            background-color: #e2e8f0;
+            border: 2px solid #cbd5e1;
+            cursor: not-allowed;
+        }
+
+        .seat-slot.disabled::after {
+            content: "🚫 禁用";
+            font-size: 13px;
+            font-weight: bold;
+            color: #94a3b8;
+        }
+
+        .seat-slot.locked {
+            border-color: #f59e0b;
+            background-color: #fffbebf5;
+        }
+
+        .lock-btn {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            color: #94a3b8;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 10;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+        }
+
+        .lock-btn:hover {
+            transform: scale(1.15);
+            color: #d97706;
+        }
+
+        .seat-slot.locked .lock-btn {
+            background: #f59e0b;
+            color: #ffffff;
+            border-color: #d97706;
+        }
+
+        .group-box {
+            position: absolute;
+            border: 3px dashed #3b82f6;
+            border-radius: 14px;
+            pointer-events: none;
+            box-sizing: border-box;
+            background-color: rgba(59, 130, 246, 0.03);
+            transition: all 0.15s ease;
+        }
+
+        .group-delete-btn {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            width: 20px;
+            height: 20px;
+            background: #ef4444;
+            color: white;
+            border-radius: 50%;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            pointer-events: auto;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+
+        .selection-marquee {
+            position: absolute;
+            border: 2px dashed #2563eb;
+            background-color: rgba(37, 99, 235, 0.15);
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* ================= 學生名片樣式 ================= */
+        .student-card {
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+            padding: 10px 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: flex-start;
+            cursor: grab;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.06);
+            position: relative;
+            border: 3px solid #4a82c4;
+            background-color: #adcde8;
+            color: #111111;
+            z-index: 3;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        .student-card.boy {
+            background-color: #aed0ee;
+            border-color: #4382c4;
+            color: #000000;
+        }
+
+        .student-card.girl {
+            background-color: #f8b4d0;
+            border-color: #b86b98;
+            color: #000000;
+        }
+
+        .student-card.dragging { opacity: 0.3; }
+
+        .card-line1 {
+            font-size: 20px;
+            font-weight: 600;
+            line-height: 1.25;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
+        }
+
+        .card-line2 {
+            font-size: 20px;
+            font-weight: 500;
+            line-height: 1.25;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
+        }
+
+        .card-tags {
+            position: absolute;
+            bottom: 3px;
+            right: 5px;
+            display: flex;
+            gap: 2px;
+            opacity: 0.85;
+        }
+
+        .mini-tag {
+            font-size: 10px;
+            padding: 0px 4px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.85);
+            border: 1px solid rgba(0,0,0,0.15);
+            font-weight: 700;
+            line-height: 1.1;
+        }
+
+        .teacher-area {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 15px;
+            padding: 10px 20px;
+            background-color: #f8fafc;
+            border-radius: 10px;
+            border: 1px dashed #e2e8f0;
+        }
+
+        .teacher-desk {
+            width: 180px;
+            height: 52px;
+            background-color: #3b82f6;
+            color: #ffffff;
+            border: 2px solid #1d4ed8;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-size: 15px;
+            font-weight: 700;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .bottom-section {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .classroom-door {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background-color: #ffffff;
+            border: 2px solid #64748b;
+            color: #334155;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            gap: 4px;
+            min-width: 90px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .classroom-door i {
+            font-size: 22px;
+            color: #0284c7;
+        }
+
+        .blackboard {
+            flex-grow: 1;
+            background-color: #334155;
+            color: white;
+            text-align: center;
+            padding: 14px;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div class="main-layout">
+        <!-- ================= 左側功能面板 ================= -->
+        <div class="sidebar">
+            
+            <!-- 1. 課室佈局與檔案操作 -->
+            <div class="panel-card">
+                <div class="panel-title">
+                    <span>⚙️ 課室佈局與檔案操作</span>
+                    <div>
+                        <button class="btn-sub" id="btn-undo" onclick="undo()" title="復原 (Ctrl+Z)" disabled>↺ 復原</button>
+                        <button class="btn-sub" id="btn-redo" onclick="redo()" title="重做 (Ctrl+Y)" disabled>↻ 重做</button>
+                    </div>
+                </div>
+                
+                <div class="panel-row">
+                    <span>網格：</span>
+                    <input type="number" id="rows-input" class="num-input" value="5" min="1" max="10">
+                    <span>行 ×</span>
+                    <input type="number" id="cols-input" class="num-input" value="6" min="1" max="10">
+                    <span>列</span>
+                    <button class="btn-sub" onclick="rotateClassroom()">↕️ 調轉前後</button>
+                </div>
+
+                <div class="panel-row" style="margin-top: 8px;">
+                    <button class="btn-link" onclick="setGap(false)">一鍵全相連</button>
+                    <button class="btn-link" onclick="setGap(true)">全部分開</button>
+                    <button class="btn-danger-link" style="margin-left: auto;" onclick="clearGroups()">清除所有分組</button>
+                </div>
+
+                <!-- 載入與下載 Excel 按鈕 -->
+                <div class="panel-row" style="margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 12px; gap: 8px;">
+                    <label class="btn-primary" style="flex: 1; justify-content: center; cursor: pointer;">
+                        <i class="fa-solid fa-file-excel"></i> 載入 Excel
+                        <input type="file" id="excel-file" accept=".xlsx, .xls" class="hidden">
+                    </label>
+                    <button class="btn-sub" onclick="downloadExcelTemplate()" title="下載包含所有欄位的 Excel 範本">下載範本</button>
+                </div>
+
+                <!-- 智能編排座位按鈕 -->
+                <div class="panel-row" style="margin-top: 10px;">
+                    <button class="btn-auto-assign" onclick="autoAssignSeats()">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> 智能自動編排座位
+                    </button>
+                </div>
+
+                <!-- 匯出按鈕區 -->
+                <div class="panel-row" style="margin-top: 8px;">
+                    <button class="btn-export-pdf" onclick="exportToPDF()">
+                        <i class="fa-solid fa-file-pdf"></i> 下載 A4 PDF
+                    </button>
+                    <button class="btn-export-img" onclick="exportToJPEG()">
+                        <i class="fa-solid fa-file-image"></i> 下載 JPEG
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. 待分配學生池 -->
+            <div class="panel-card">
+                <div class="panel-title">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span>👥 待分配學生池</span>
+                        <span class="pool-badge" id="pool-count">0 人</span>
+                    </div>
+                    <div>
+                        <button class="toggle-btn" id="toggle-disable-mode" onclick="toggleDisableClickMode()">右鍵切換禁用</button>
+                        <button class="btn-link" onclick="addSingleStudent()">+補錄單人</button>
+                        <button class="btn-danger-link" onclick="clearPool()">全部清空</button>
+                    </div>
+                </div>
+
+                <div class="pool-container" id="student-pool" 
+                     ondragover="handlePoolDragOver(event)" 
+                     ondragleave="handlePoolDragLeave(event)" 
+                     ondrop="handleDropToPool(event)"></div>
+            </div>
+
+        </div>
+
+        <!-- ================= 右側座位表主要區域 ================= -->
+        <div class="main-display" id="export-target">
+            <!-- 1. 置中的佈告欄區 -->
+            <div class="classroom-header">
+                佈告欄區
+            </div>
+
+            <!-- 2. 座位網格與分組容器 -->
+            <div class="grid-wrapper" id="grid-wrapper">
+                <div id="group-boxes-layer"></div>
+                <div class="seating-grid" id="seating-grid"></div>
+            </div>
+
+            <!-- 3. 教師枱區域 -->
+            <div class="teacher-area">
+                <div class="seat-slot" id="extra-desk-slot" data-slot-id="extra-0"></div>
+                <div class="teacher-desk">
+                    <i class="fa-solid fa-chalkboard-user"></i>
+                    <span>教師枱</span>
+                </div>
+            </div>
+
+            <!-- 4. 底部區域：課室門 + 黑板區 -->
+            <div class="bottom-section">
+                <div class="classroom-door">
+                    <i class="fa-solid fa-door-open"></i>
+                    <span>課室門</span>
+                </div>
+                <div class="blackboard">
+                    黑板區
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let draggedElement = null;
+        let isDisableClickMode = false;
+
+        let historyStack = [];
+        let historyIndex = -1;
+        let isUndoRedoing = false;
+
+        let groups = [];
+
+        const seatingGrid = document.getElementById('seating-grid');
+        const gridWrapper = document.getElementById('grid-wrapper');
+        const groupBoxesLayer = document.getElementById('group-boxes-layer');
+        const extraSlot = document.getElementById('extra-desk-slot');
+        const studentPool = document.getElementById('student-pool');
+        const rowsInput = document.getElementById('rows-input');
+        const colsInput = document.getElementById('cols-input');
+
+        setupSlotEvents(extraSlot);
+
+        function createLockBtn(slot) {
+            const btn = document.createElement('div');
+            btn.className = 'lock-btn';
+            btn.title = '點擊鎖定/解鎖此座位';
+            btn.innerHTML = slot.classList.contains('locked') ? '<i class="fa-solid fa-lock"></i>' : '<i class="fa-solid fa-lock-open"></i>';
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleSlotLock(slot);
+            });
+            return btn;
+        }
+
+        function setupSlotEvents(slot) {
+            slot.addEventListener('dragover', handleDragOver);
+            slot.addEventListener('dragleave', handleDragLeave);
+            slot.addEventListener('drop', handleDropToSlot);
+            
+            slot.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                toggleSlotDisable(slot);
+            });
+
+            slot.addEventListener('click', (e) => {
+                if (isDisableClickMode && !slot.classList.contains('locked') && slot.querySelectorAll('.student-card').length === 0) {
+                    toggleSlotDisable(slot);
+                }
+            });
+
+            if (!slot.querySelector('.lock-btn')) {
+                slot.appendChild(createLockBtn(slot));
+            }
+        }
+
+        function toggleSlotLock(slot) {
+            slot.classList.toggle('locked');
+            const lockBtn = slot.querySelector('.lock-btn');
+            if (lockBtn) {
+                lockBtn.innerHTML = slot.classList.contains('locked') ? '<i class="fa-solid fa-lock"></i>' : '<i class="fa-solid fa-lock-open"></i>';
+            }
+            saveState();
+        }
+
+        function toggleSlotDisable(slot) {
+            if (slot.classList.contains('locked')) return;
+            const cards = slot.querySelectorAll('.student-card');
+            if (cards.length > 0) return;
+
+            slot.classList.toggle('disabled');
+            saveState();
+        }
+
+        function toggleDisableClickMode() {
+            isDisableClickMode = !isDisableClickMode;
+            const btn = document.getElementById('toggle-disable-mode');
+            btn.classList.toggle('active', isDisableClickMode);
+            btn.textContent = isDisableClickMode ? '點擊座位禁用中' : '右鍵切換禁用';
+        }
+
+        function buildGrid(preserveState = false) {
+            const rows = parseInt(rowsInput.value) || 5;
+            const cols = parseInt(colsInput.value) || 6;
+
+            const existingCards = Array.from(document.querySelectorAll('.student-card'));
+
+            seatingGrid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            seatingGrid.innerHTML = '';
+
+            const totalSlots = rows * cols;
+            for (let i = 0; i < totalSlots; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'seat-slot';
+                slot.dataset.slotId = i;
+                setupSlotEvents(slot);
+                seatingGrid.appendChild(slot);
+            }
+
+            if (!preserveState) {
+                const slots = Array.from(seatingGrid.children);
+                existingCards.forEach((card, idx) => {
+                    if (idx < slots.length && card.parentElement && card.parentElement.classList.contains('seat-slot')) {
+                        slots[idx].appendChild(card);
+                    } else if (!studentPool.contains(card)) {
+                        studentPool.appendChild(card);
+                    }
+                });
+                groups = [];
+                renderGroups();
+                saveState();
+            } else {
+                renderGroups();
+            }
+
+            updatePoolState();
+        }
+
+        rowsInput.addEventListener('change', () => { buildGrid(); });
+        colsInput.addEventListener('change', () => { buildGrid(); });
+
+        // ================= 框選分組 (Marquee Selection) 邏輯 =================
+        let isSelecting = false;
+        let startX = 0, startY = 0;
+        let selectionMarquee = null;
+
+        gridWrapper.addEventListener('mousedown', (e) => {
+            if (e.target.closest('.student-card') || e.target.closest('.lock-btn') || e.target.closest('.group-delete-btn') || e.button !== 0) return;
+
+            isSelecting = true;
+            const rect = gridWrapper.getBoundingClientRect();
+            startX = e.clientX - rect.left;
+            startY = e.clientY - rect.top;
+
+            selectionMarquee = document.createElement('div');
+            selectionMarquee.className = 'selection-marquee';
+            selectionMarquee.style.left = `${startX}px`;
+            selectionMarquee.style.top = `${startY}px`;
+            selectionMarquee.style.width = '0px';
+            selectionMarquee.style.height = '0px';
+            gridWrapper.appendChild(selectionMarquee);
+        });
+
+        gridWrapper.addEventListener('mousemove', (e) => {
+            if (!isSelecting || !selectionMarquee) return;
+
+            const rect = gridWrapper.getBoundingClientRect();
+            const currentX = e.clientX - rect.left;
+            const currentY = e.clientY - rect.top;
+
+            const x = Math.min(startX, currentX);
+            const y = Math.min(startY, currentY);
+            const w = Math.abs(currentX - startX);
+            const h = Math.abs(currentY - startY);
+
+            selectionMarquee.style.left = `${x}px`;
+            selectionMarquee.style.top = `${y}px`;
+            selectionMarquee.style.width = `${w}px`;
+            selectionMarquee.style.height = `${h}px`;
+        });
+
+        gridWrapper.addEventListener('mouseup', (e) => {
+            if (!isSelecting || !selectionMarquee) return;
+            isSelecting = false;
+
+            const marqueeRect = selectionMarquee.getBoundingClientRect();
+            selectionMarquee.remove();
+            selectionMarquee = null;
+
+            if (marqueeRect.width < 15 && marqueeRect.height < 15) return;
+
+            const slots = Array.from(seatingGrid.children);
+            const selectedSlotIds = [];
+
+            slots.forEach(slot => {
+                const sRect = slot.getBoundingClientRect();
+                const isIntersecting = !(
+                    sRect.right < marqueeRect.left ||
+                    sRect.left > marqueeRect.right ||
+                    sRect.bottom < marqueeRect.top ||
+                    sRect.top > marqueeRect.bottom
+                );
+                if (isIntersecting) {
+                    selectedSlotIds.push(slot.dataset.slotId);
+                }
+            });
+
+            if (selectedSlotIds.length > 0) {
+                const newSlotSet = new Set(selectedSlotIds);
+                
+                groups = groups.map(g => g.filter(id => !newSlotSet.has(id)))
+                               .filter(g => g.length > 0);
+
+                groups.push(selectedSlotIds);
+                renderGroups();
+                saveState();
+            }
+        });
+
+        function renderGroups() {
+            groupBoxesLayer.innerHTML = '';
+            const wrapperRect = gridWrapper.getBoundingClientRect();
+
+            groups.forEach((groupSlotIds, groupIdx) => {
+                let minL = Infinity, minT = Infinity, maxR = -Infinity, maxB = -Infinity;
+                let validCount = 0;
+
+                groupSlotIds.forEach(id => {
+                    const slot = seatingGrid.querySelector(`.seat-slot[data-slot-id="${id}"]`);
+                    if (slot) {
+                        const sRect = slot.getBoundingClientRect();
+                        minL = Math.min(minL, sRect.left);
+                        minT = Math.min(minT, sRect.top);
+                        maxR = Math.max(maxR, sRect.right);
+                        maxB = Math.max(maxB, sRect.bottom);
+                        validCount++;
+                    }
+                });
+
+                if (validCount === 0) return;
+
+                const pad = 6;
+                const left = (minL - wrapperRect.left) - pad;
+                const top = (minT - wrapperRect.top) - pad;
+                const width = (maxR - minL) + (pad * 2);
+                const height = (maxB - minT) + (pad * 2);
+
+                const groupBox = document.createElement('div');
+                groupBox.className = 'group-box';
+                groupBox.style.left = `${left}px`;
+                groupBox.style.top = `${top}px`;
+                groupBox.style.width = `${width}px`;
+                groupBox.style.height = `${height}px`;
+
+                const delBtn = document.createElement('div');
+                delBtn.className = 'group-delete-btn';
+                delBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+                delBtn.title = '移除此分組外框';
+                delBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    groups.splice(groupIdx, 1);
+                    renderGroups();
+                    saveState();
+                });
+
+                groupBox.appendChild(delBtn);
+                groupBoxesLayer.appendChild(groupBox);
+            });
+        }
+
+        function clearGroups() {
+            groups = [];
+            renderGroups();
+            saveState();
+        }
+
+        // 建立學生卡片 DOM
+        function createCardDOM(student) {
+            const card = document.createElement('div');
+            
+            let genderClass = 'boy';
+            if (student.gender === '女') genderClass = 'girl';
+
+            card.className = `student-card ${genderClass}`;
+            card.draggable = true;
+            if (student.id) card.dataset.id = student.id;
+            card.dataset.data = JSON.stringify(student);
+
+            const idText = student.id ? `${student.id} ` : '';
+            const cnameText = student.cname || '';
+            const enameText = student.ename || '';
+
+            card.innerHTML = `
+                <div class="card-line1">${idText}${cnameText}</div>
+                <div class="card-line2">${enameText}</div>
+                <div class="card-tags">
+                    ${student.vision && (student.vision.includes('差') || student.vision.includes('弱')) ? `<span class="mini-tag">視</span>` : ''}
+                    ${student.height === '高' ? `<span class="mini-tag">高</span>` : ''}
+                    ${student.height === '矮' ? `<span class="mini-tag">矮</span>` : ''}
+                </div>
+            `;
+
+            card.addEventListener('dragstart', handleStudentDragStart);
+            card.addEventListener('dragend', handleDragEnd);
+            card.addEventListener('dblclick', (e) => handleCardDblClick(e, card));
+
+            return card;
+        }
+
+        function handleCardDblClick(e, card) {
+            e.stopPropagation();
+            if (card.parentElement && card.parentElement.classList.contains('locked')) {
+                alert('該座位已鎖定，無法移除學生！');
+                return;
+            }
+            studentPool.appendChild(card);
+            updatePoolState();
+            saveState();
+        }
+
+        function handleStudentDragStart(e) {
+            if (this.parentElement && this.parentElement.classList.contains('locked')) {
+                e.preventDefault();
+                alert('該座位已被鎖定，無法拖拽移動學生！');
+                return;
+            }
+            draggedElement = this;
+            this.classList.add('dragging');
+            e.dataTransfer.setData("type", "student");
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleDragEnd() {
+            if (draggedElement) draggedElement.classList.remove('dragging');
+            draggedElement = null;
+        }
+
+        function handleDragOver(e) {
+            if (this.classList.contains('disabled') || this.classList.contains('locked')) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            if (this.classList.contains('seat-slot')) {
+                this.classList.add('drag-over');
+            }
+        }
+
+        function handleDragLeave() {
+            this.classList.remove('drag-over');
+        }
+
+        function handleDropToSlot(e) {
+            e.preventDefault();
+            this.classList.remove('drag-over');
+
+            if (this.classList.contains('disabled') || this.classList.contains('locked')) return;
+
+            const type = e.dataTransfer.getData("type");
+            if (type !== "student" || !draggedElement) return;
+
+            const targetSlot = this;
+            const sourceParent = draggedElement.parentElement;
+
+            if (sourceParent === targetSlot) return;
+
+            const targetCard = targetSlot.querySelector('.student-card');
+            if (targetCard) {
+                sourceParent.appendChild(targetCard);
+            }
+
+            targetSlot.appendChild(draggedElement);
+            updatePoolState();
+            saveState();
+        }
+
+        /* 學生池拖拽專用事件 */
+        function handlePoolDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            studentPool.classList.add('drag-over');
+        }
+
+        function handlePoolDragLeave(e) {
+            studentPool.classList.remove('drag-over');
+        }
+
+        function handleDropToPool(e) {
+            e.preventDefault();
+            studentPool.classList.remove('drag-over');
+
+            const type = e.dataTransfer.getData("type");
+            if (type === "student" && draggedElement) {
+                if (draggedElement.parentElement !== studentPool) {
+                    studentPool.appendChild(draggedElement);
+                    updatePoolState();
+                    saveState();
+                }
+            }
+        }
+
+        function updatePoolState() {
+            const poolCards = studentPool.querySelectorAll('.student-card');
+            document.getElementById('pool-count').textContent = `${poolCards.length} 人`;
+
+            const oldEmpty = studentPool.querySelector('.pool-empty');
+            if (oldEmpty) oldEmpty.remove();
+
+            if (poolCards.length === 0) {
+                const emptyDiv = document.createElement('div');
+                emptyDiv.className = 'pool-empty';
+                emptyDiv.innerHTML = `
+                    <span style="font-size: 20px;">📁</span>
+                    <span>可拖拉學生卡片至此放回學生池</span>
+                `;
+                studentPool.appendChild(emptyDiv);
+            }
+        }
+
+        // ================= 智能編排座位演算法 (支援鎖定座位保留) =================
+        function autoAssignSeats() {
+            const allCards = Array.from(document.querySelectorAll('.student-card'));
+            if (allCards.length === 0) {
+                alert('目前沒有學生資料可進行編排！');
+                return;
+            }
+
+            const rows = parseInt(rowsInput.value) || 5;
+            const cols = parseInt(colsInput.value) || 6;
+
+            const unassignedStudents = [];
+            
+            allCards.forEach(card => {
+                const isLockedInSlot = card.parentElement && card.parentElement.classList.contains('locked');
+                if (!isLockedInSlot) {
+                    unassignedStudents.push(JSON.parse(card.dataset.data));
+                    card.remove();
+                }
+            });
+
+            const availableSlots = Array.from(seatingGrid.children).filter(s => 
+                !s.classList.contains('disabled') && !s.classList.contains('locked')
+            );
+
+            if (unassignedStudents.length > availableSlots.length) {
+                alert(`待編排學生人數 (${unassignedStudents.length}) 多於可用座位數 (${availableSlots.length})，請增加座位或解除部分鎖定/禁用座位！`);
+            }
+
+            studentPool.innerHTML = '';
+
+            const slotGrid = [];
+            for (let r = 0; r < rows; r++) {
+                slotGrid[r] = [];
+                for (let c = 0; c < cols; c++) {
+                    const idx = r * cols + c;
+                    const slot = seatingGrid.children[idx];
+                    const isBlocked = slot.classList.contains('disabled') || slot.classList.contains('locked');
+                    slotGrid[r][c] = isBlocked ? null : slot;
+                }
+            }
+
+            const visionPoorStudents = [];
+            const normalStudents = [];
+
+            unassignedStudents.forEach(st => {
+                if (st.vision && (st.vision.includes('差') || st.vision.includes('弱') || st.vision.includes('近視'))) {
+                    visionPoorStudents.push(st);
+                } else {
+                    normalStudents.push(st);
+                }
+            });
+
+            const heightOrder = { '矮': 1, '中': 2, '高': 3 };
+            const sortFn = (a, b) => {
+                const hA = heightOrder[a.height] || 2;
+                const hB = heightOrder[b.height] || 2;
+                if (hA !== hB) return hA - hB;
+                return (a.id || 0) - (b.id || 0);
+            };
+
+            visionPoorStudents.sort(sortFn);
+            normalStudents.sort(sortFn);
+
+            const assignedGrid = Array.from({ length: rows }, () => Array(cols).fill(null));
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const idx = r * cols + c;
+                    const slot = seatingGrid.children[idx];
+                    const lockedCard = slot.querySelector('.student-card');
+                    if (lockedCard) {
+                        assignedGrid[r][c] = JSON.parse(lockedCard.dataset.data);
+                    }
+                }
+            }
+
+            function hasRelationConflict(st, r, c) {
+                if (!st.relation) return false;
+                const match = st.relation.match(/\d+/g);
+                if (!match) return false;
+
+                const avoidIds = match.map(id => String(id));
+                const neighbors = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]];
+
+                for (let [nr, nc] of neighbors) {
+                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+                        const neighborStudent = assignedGrid[nr][nc];
+                        if (neighborStudent && avoidIds.includes(String(neighborStudent.id))) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+
+            function getGenderScore(st, r, c) {
+                let score = 0;
+                const neighbors = [[r, c - 1], [r, c + 1]];
+                for (let [nr, nc] of neighbors) {
+                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+                        const neighbor = assignedGrid[nr][nc];
+                        if (neighbor && neighbor.gender && st.gender) {
+                            if (neighbor.gender !== st.gender) score += 2;
+                        }
+                    }
+                }
+                return score;
+            }
+
+            const seatPositions = [];
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (slotGrid[r][c]) {
+                        seatPositions.push({ r, c, slot: slotGrid[r][c] });
+                    }
+                }
+            }
+
+            const frontSeatPositions = seatPositions.filter(pos => pos.r < 2);
+            const remainingSeatPositions = seatPositions.filter(pos => pos.r >= 2);
+
+            let unassigned = [];
+
+            function placeStudent(st, poolPositions) {
+                let bestIdx = -1;
+                let maxScore = -999;
+
+                for (let i = 0; i < poolPositions.length; i++) {
+                    const { r, c } = poolPositions[i];
+                    if (hasRelationConflict(st, r, c)) continue;
+
+                    let score = getGenderScore(st, r, c);
+                    score += (rows - r) * 2;
+
+                    if (score > maxScore) {
+                        maxScore = score;
+                        bestIdx = i;
+                    }
+                }
+
+                if (bestIdx !== -1) {
+                    const pos = poolPositions.splice(bestIdx, 1)[0];
+                    assignedGrid[pos.r][pos.c] = st;
+                    pos.slot.appendChild(createCardDOM(st));
+                    return true;
+                }
+                return false;
+            }
+
+            visionPoorStudents.forEach(st => {
+                let placed = placeStudent(st, frontSeatPositions);
+                if (!placed) placed = placeStudent(st, remainingSeatPositions);
+                if (!placed) unassigned.push(st);
+            });
+
+            const allRemainingSeats = [...frontSeatPositions, ...remainingSeatPositions];
+            normalStudents.forEach(st => {
+                let placed = placeStudent(st, allRemainingSeats);
+                if (!placed) unassigned.push(st);
+            });
+
+            unassigned.forEach(st => {
+                studentPool.appendChild(createCardDOM(st));
+            });
+
+            updatePoolState();
+            saveState();
+        }
+
+        // ================= 歷史記錄系統 (Undo / Redo) =================
+        function saveState() {
+            if (isUndoRedoing) return;
+
+            const state = {
+                rows: rowsInput.value,
+                cols: colsInput.value,
+                pool: [],
+                slots: {},
+                disabledSlots: [],
+                lockedSlots: [],
+                groups: JSON.parse(JSON.stringify(groups))
+            };
+
+            studentPool.querySelectorAll('.student-card').forEach(card => {
+                state.pool.push(JSON.parse(card.dataset.data));
+            });
+
+            const allSlots = document.querySelectorAll('.seat-slot');
+            allSlots.forEach(slot => {
+                const slotId = slot.dataset.slotId;
+                if (slot.classList.contains('disabled')) {
+                    state.disabledSlots.push(slotId);
+                }
+                if (slot.classList.contains('locked')) {
+                    state.lockedSlots.push(slotId);
+                }
+                const card = slot.querySelector('.student-card');
+                if (card) {
+                    state.slots[slotId] = JSON.parse(card.dataset.data);
+                }
+            });
+
+            if (historyIndex < historyStack.length - 1) {
+                historyStack = historyStack.slice(0, historyIndex + 1);
+            }
+
+            historyStack.push(state);
+            historyIndex++;
+            updateUndoRedoButtons();
+        }
+
+        function restoreState(state) {
+            isUndoRedoing = true;
+
+            rowsInput.value = state.rows;
+            colsInput.value = state.cols;
+
+            groups = JSON.parse(JSON.stringify(state.groups || []));
+
+            buildGrid(true);
+
+            studentPool.innerHTML = '';
+            document.querySelectorAll('.seat-slot').forEach(s => {
+                const lockBtn = s.querySelector('.lock-btn');
+                s.innerHTML = '';
+                if (lockBtn) s.appendChild(lockBtn);
+                s.classList.remove('disabled', 'locked');
+            });
+
+            if (state.disabledSlots) {
+                state.disabledSlots.forEach(id => {
+                    const slot = document.querySelector(`.seat-slot[data-slot-id="${id}"]`);
+                    if (slot) slot.classList.add('disabled');
+                });
+            }
+
+            if (state.lockedSlots) {
+                state.lockedSlots.forEach(id => {
+                    const slot = document.querySelector(`.seat-slot[data-slot-id="${id}"]`);
+                    if (slot) {
+                        slot.classList.add('locked');
+                        const lockBtn = slot.querySelector('.lock-btn');
+                        if (lockBtn) lockBtn.innerHTML = '<i class="fa-solid fa-lock"></i>';
+                    }
+                });
+            }
+
+            state.pool.forEach(st => {
+                studentPool.appendChild(createCardDOM(st));
+            });
+
+            Object.keys(state.slots).forEach(slotId => {
+                const slot = document.querySelector(`.seat-slot[data-slot-id="${slotId}"]`);
+                if (slot) {
+                    slot.appendChild(createCardDOM(state.slots[slotId]));
+                }
+            });
+
+            renderGroups();
+            updatePoolState();
+            isUndoRedoing = false;
+            updateUndoRedoButtons();
+        }
+
+        function undo() {
+            if (historyIndex > 0) {
+                historyIndex--;
+                restoreState(historyStack[historyIndex]);
+            }
+        }
+
+        function redo() {
+            if (historyIndex < historyStack.length - 1) {
+                historyIndex++;
+                restoreState(historyStack[historyIndex]);
+            }
+        }
+
+        function updateUndoRedoButtons() {
+            document.getElementById('btn-undo').disabled = historyIndex <= 0;
+            document.getElementById('btn-redo').disabled = historyIndex >= historyStack.length - 1;
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                if (e.shiftKey) redo();
+                else undo();
+            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+                redo();
+            }
+        });
+
+        // 匯出 PDF 功能
+        async function exportToPDF() {
+            const target = document.getElementById('export-target');
+            
+            const canvas = await html2canvas(target, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: "#ffffff"
+            });
+
+            const imgData = canvas.toDataURL('image/jpeg', 1.0);
+            const { jsPDF } = window.jspdf;
+
+            const pdf = new jsPDF('landscape', 'mm', 'a4');
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = pdf.internal.pageSize.getHeight();
+
+            const imgWidth = pdfWidth - 20;
+            const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+            const positionX = 10;
+            const positionY = (pdfHeight - imgHeight) / 2;
+
+            pdf.addImage(imgData, 'JPEG', positionX, positionY > 10 ? positionY : 10, imgWidth, imgHeight);
+            pdf.save(`課室座位表_${new Date().toISOString().slice(0,10)}.pdf`);
+        }
+
+        // 匯出 JPEG 功能
+        async function exportToJPEG() {
+            const target = document.getElementById('export-target');
+
+            const canvas = await html2canvas(target, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: "#ffffff"
+            });
+
+            const link = document.createElement('a');
+            link.download = `課室座位表_${new Date().toISOString().slice(0,10)}.jpg`;
+            link.href = canvas.toDataURL('image/jpeg', 0.95);
+            link.click();
+        }
+
+        function rotateClassroom() {
+            const slots = Array.from(seatingGrid.children);
+            const cards = slots.map(slot => slot.querySelector('.student-card'));
+            cards.reverse().forEach((card, idx) => {
+                if (card) slots[idx].appendChild(card);
+            });
+            saveState();
+        }
+
+        function setGap(isSeparated) {
+            seatingGrid.style.gap = isSeparated ? '16px' : '4px';
+            setTimeout(renderGroups, 50);
+        }
+
+        function addSingleStudent() {
+            const currentTotal = document.querySelectorAll('.student-card').length;
+            const student = { id: currentTotal + 1, cname: "陳天逸", ename: "Davis", gender: "男", vision: "正常", height: "中", ability: "中" };
+            studentPool.appendChild(createCardDOM(student));
+            updatePoolState();
+            saveState();
+        }
+
+        function clearPool() {
+            studentPool.querySelectorAll('.student-card').forEach(c => c.remove());
+            updatePoolState();
+            saveState();
+        }
+
+        // 修改後的下載 Excel 範本函式
+        function downloadExcelTemplate() {
+            const templateData = [
+                ["學號", "中文姓名", "英文姓名", "能力", "指定排數", "性別", "視力", "身高", "特別關係"],
+                [1, "陳大文", "Peter", "高", "", "男", "正常", "高", ""]
+            ];
+
+            const ws = XLSX.utils.aoa_to_sheet(templateData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "學生名單範本");
+            XLSX.writeFile(wb, "學生座位編排名單範本.xlsx");
+        }
+
+        document.getElementById('excel-file').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const data = new Uint8Array(evt.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+                
+                const rowsData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                studentPool.innerHTML = '';
+                document.querySelectorAll('.seat-slot').forEach(slot => {
+                    const card = slot.querySelector('.student-card');
+                    if (card) card.remove();
+                });
+
+                for (let i = 1; i < rowsData.length; i++) {
+                    const row = rowsData[i];
+                    if (!row || row.length === 0) continue;
+
+                    const idVal = row[0] !== undefined && row[0] !== null ? String(row[0]).trim() : '';
+                    const cnameVal = row[1] !== undefined && row[1] !== null ? String(row[1]).trim() : '';
+                    const enameVal = row[2] !== undefined && row[2] !== null ? String(row[2]).trim() : '';
+                    const abilityVal = row[3] !== undefined && row[3] !== null ? String(row[3]).trim() : '';
+                    const rowVal = row[4] !== undefined && row[4] !== null ? String(row[4]).trim() : '';
+                    const genderVal = row[5] !== undefined && row[5] !== null ? String(row[5]).trim() : '';
+                    const visionVal = row[6] !== undefined && row[6] !== null ? String(row[6]).trim() : '';
+                    const heightVal = row[7] !== undefined && row[7] !== null ? String(row[7]).trim() : '';
+                    const relationVal = row[8] !== undefined && row[8] !== null ? String(row[8]).trim() : '';
+
+                    if (!idVal && !cnameVal && !enameVal) continue;
+
+                    const student = {
+                        id: idVal,
+                        cname: cnameVal,
+                        ename: enameVal,
+                        ability: abilityVal,
+                        row: rowVal,
+                        gender: genderVal,
+                        vision: visionVal,
+                        height: heightVal,
+                        relation: relationVal
+                    };
+
+                    studentPool.appendChild(createCardDOM(student));
+                }
+
+                updatePoolState();
+                saveState();
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        window.addEventListener('resize', renderGroups);
+
+        buildGrid();
+    </script>
+</body>
+</html>
